@@ -1,11 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="MyMaterialTheme" parent="MyMaterialTheme.Base">
-        <item name="android:windowContentTransitions">true</item>
-        <item name="android:windowAllowEnterTransitionOverlap">true</item>
-        <item name="android:windowAllowReturnTransitionOverlap">true</item>
-        <item name="android:windowSharedElementEnterTransition">@android:transition/move</item>
-        <item name="android:windowSharedElementExitTransition">@android:transition/move</item>
+    <style name="MyMaterialTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/ls_accent</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/ls_accent</item>
+        <item name="colorSecondary">@color/ls_accent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/ls_background</item>
+        <item name="android:windowBackground">@color/ls_background</item>
+        <item name="android:colorBackground">@color/ls_background</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSurface">@color/ls_surface</item>
+        <item name="colorOnSurface">@color/ls_ink</item>
+        <item name="android:textColorPrimary">@color/ls_ink</item>
+        <item name="android:textColorSecondary">@color/ls_ink_secondary</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
-
 </resources>

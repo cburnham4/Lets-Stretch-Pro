@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#90A4AE</color>
-    <color name="primary_dark">#546E7A</color>
-    <color name="accent">#263238</color>
-    <color name="toolbarBackground">#E0E0E0</color>
+    <!-- iOS AppTheme parity -->
+    <color name="ls_background">#FAF7F2</color>
+    <color name="ls_surface">#FFFFFF</color>
+    <color name="ls_ink">#241F1F</color>
+    <color name="ls_ink_secondary">#665E57</color>
+    <color name="ls_accent">#E86B33</color>
+    <color name="ls_accent_soft">#F2DBC7</color>
+    <color name="ls_separator">#E6DED4</color>
+    <color name="ls_hero_scrim">#47000000</color>
+    <color name="ls_deep">#2A1810</color>
+
+    <color name="primary">@color/ls_accent</color>
+    <color name="primary_dark">#C45624</color>
+    <color name="accent">@color/ls_accent</color>
+    <color name="toolbarBackground">@color/ls_background</color>
     <color name="black">#000000</color>
-
-    <color name="primary_text">#212121</color>
-    <color name="secondary_text">#727272</color>
+    <color name="primary_text">@color/ls_ink</color>
+    <color name="secondary_text">@color/ls_ink_secondary</color>
     <color name="icons">#FFFFFF</color>
-    <color name="divider">#B6B6B6</color>
-
-    <color name="orangeAccent">#FF8F00</color>
+    <color name="divider">@color/ls_separator</color>
+    <color name="orangeAccent">@color/ls_accent</color>
 </resources>
