@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Optional content.json refresh from GitHub (bundled offline-first). No ads. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Photo picking uses the system document picker (ACTION_GET_CONTENT); no storage permission needed. -->
 
     <application
@@ -11,6 +14,7 @@
         android:supportsRtl="true"
         android:theme="@style/MyMaterialTheme"
         android:enableOnBackInvokedCallback="true"
+        android:usesCleartextTraffic="false"
         tools:targetApi="36">
 
         <activity
@@ -34,6 +38,42 @@
         <activity
             android:name=".activities.EditRoutineActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".activities.SettingsActivity"
+            android:exported="false" />
+
+        <!-- Debug-only deep links for emulator E2E (not in release UX). -->
+        <activity-alias
+            android:name=".DebugSettings"
+            android:exported="true"
+            android:targetActivity=".activities.SettingsActivity"
+            android:enabled="${enableDebugAliases}">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".DebugCreateRoutine"
+            android:exported="true"
+            android:targetActivity=".activities.CreateRoutineActivity"
+            android:enabled="${enableDebugAliases}">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".DebugStretch"
+            android:exported="true"
+            android:targetActivity=".activities.StretchActivity"
+            android:enabled="${enableDebugAliases}">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
 
     </application>
 

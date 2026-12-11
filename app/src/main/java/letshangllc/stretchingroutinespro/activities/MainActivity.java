@@ -2,39 +2,33 @@ package letshangllc.stretchingroutinespro.activities;
 
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
-import android.graphics.Bitmap;
 import android.os.Bundle;
-import android.util.Log;
-import android.view.ContextMenu;
-import android.view.MenuInflater;
-import android.view.MenuItem;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ListView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import letshangllc.stretchingroutinespro.JavaObjects.RoutineItem;
 import letshangllc.stretchingroutinespro.R;
-import letshangllc.stretchingroutinespro.adapaters.RoutineListAdapter;
-import letshangllc.stretchingroutinespro.data.DBTableConstants;
-import letshangllc.stretchingroutinespro.data.Routines;
-import letshangllc.stretchingroutinespro.data.StretchesDBHelper;
-import letshangllc.stretchingroutinespro.helpers.DbBitmapUtility;
+import letshangllc.stretchingroutinespro.adapaters.HomeRoutineAdapter;
+import letshangllc.stretchingroutinespro.content.ContentRepository;
+import letshangllc.stretchingroutinespro.content.RoutineContent;
+import letshangllc.stretchingroutinespro.data.CustomRoutineStore;
 import letshangllc.stretchingroutinespro.helpers.EdgeToEdgeHelper;
+import letshangllc.stretchingroutinespro.review.PlayReviewPrompt;
 
-public class MainActivity extends AppCompatActivity {
-    private String TAG = MainActivity.class.getSimpleName();
-
-    private ListView listView;
-    private ArrayList<RoutineItem> routineItems;
-    private RoutineListAdapter routineListAdapter;
+public class MainActivity extends AppCompatActivity implements HomeRoutineAdapter.Listener {
+    private ContentRepository contentRepository;
+    private CustomRoutineStore customRoutineStore;
+    private HomeRoutineAdapter adapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,143 +36,89 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         EdgeToEdgeHelper.apply(this, findViewById(R.id.mainRoot));
 
-        listView = findViewById(R.id.lv_routines);
-        registerForContextMenu(listView);
-    }
+        PlayReviewPrompt.recordOpen(this);
 
-    public void addRoutinesFromDB(){
-        StretchesDBHelper stretchesDBHelper = new StretchesDBHelper(this);
-        SQLiteDatabase sqLiteDatabase = stretchesDBHelper.getReadableDatabase();
+        contentRepository = new ContentRepository(this);
+        customRoutineStore = new CustomRoutineStore(this);
+        contentRepository.ensureSeeded();
 
-        String[] projection = {DBTableConstants.ROUTINE_NAME, DBTableConstants.ROUTINE_IMAGE,
-            DBTableConstants.ROUTINE_ID
-        };
+        RecyclerView recyclerView = findViewById(R.id.rvRoutines);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        adapter = new HomeRoutineAdapter(this);
+        recyclerView.setAdapter(adapter);
 
-        Cursor c = sqLiteDatabase.query(DBTableConstants.ROUTINE_TABLE_NAME, projection, null,
-                null, null, null, null);
-        c.moveToFirst();
+        ExtendedFloatingActionButton create = findViewById(R.id.btnCreateRoutine);
+        create.setOnClickListener(v ->
+                startActivity(new Intent(this, CreateRoutineActivity.class)));
 
-        while(!c.isAfterLast()){
-            String routineName = c.getString(0);
-            Log.i(TAG, routineName);
-            byte[] bytes = c.getBlob(1);
+        findViewById(R.id.btnSettings).setOnClickListener(v ->
+                startActivity(new Intent(this, SettingsActivity.class)));
 
-            int id = c.getInt(2);
-            if(bytes == null){
-                routineItems.add(new RoutineItem(id,R.drawable.silhouette, routineName));
-            }else{
-                Bitmap bitmap = DbBitmapUtility.getImage(bytes);
-                routineItems.add(new RoutineItem(id, bitmap, routineName));
-            }
-            c.moveToNext();
-        }
-        routineListAdapter.notifyDataSetChanged();
-        c.close();
-        sqLiteDatabase.close();
-    }
-
-    public void createRoutineOnClick(View view){
-        Intent intent = new Intent(this, CreateRoutineActivity.class);
-        startActivity(intent);
+        contentRepository.refreshIfNeeded(fromNetwork -> runOnUiThread(this::reloadList));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        contentRepository.ensureSeeded();
+        reloadList();
+    }
 
-        final Routines routines = new Routines();
-        routineItems = routines.getRoutines();
-
-        routineListAdapter = new RoutineListAdapter(this, routineItems);
-
-        listView.setAdapter(routineListAdapter);
-
-        listView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> a, View v, int position, long id) {
-                Log.i(TAG, "Item Clicked");
-                Intent intent = new Intent(MainActivity.this, StretchActivity.class);
-
-                RoutineItem item = routineListAdapter.getItem(position);
-
-                intent.putExtra(getString(R.string.routine_index_intent), item.id);
-                startActivity(intent);
-            }
-        });
-
-        this.addRoutinesFromDB();
-
+    private void reloadList() {
+        List<RoutineItem> builtIn = new ArrayList<>();
+        for (RoutineContent routine : contentRepository.getRoutines()) {
+            Integer icon = contentRepository.iconResForRoutine(routine.name);
+            builtIn.add(new RoutineItem(
+                    routine.id,
+                    routine.name,
+                    routine.imageUrl,
+                    icon != null ? icon : R.drawable.standing_yoga_stretch,
+                    false
+            ));
+        }
+        List<RoutineItem> custom = customRoutineStore.loadCustomRoutines();
+        adapter.submit(builtIn, custom);
     }
 
     @Override
-    public void onCreateContextMenu(ContextMenu menu, View v,
-                                    ContextMenu.ContextMenuInfo menuInfo) {
-        super.onCreateContextMenu(menu, v, menuInfo);
-        MenuInflater inflater = getMenuInflater();
-        inflater.inflate(R.menu.menu_delete_edit, menu);
-    }
-
-    @Override
-    public boolean onContextItemSelected(MenuItem item) {
-        AdapterView.AdapterContextMenuInfo info = (AdapterView.AdapterContextMenuInfo) item.getMenuInfo();
-        if (info == null) {
-            return super.onContextItemSelected(item);
-        }
-        int itemId = item.getItemId();
-        if (itemId == R.id.edit) {
-            editRoutine(routineItems.get((int) info.id));
-            return true;
-        } else if (itemId == R.id.delete) {
-            confirmDelete(routineItems.get((int) info.id));
-            return true;
-        }
-        return super.onContextItemSelected(item);
-    }
-
-    private void editRoutine(RoutineItem routineItem){
-        Intent intent = new Intent(MainActivity.this, EditRoutineActivity.class);
-
-        intent.putExtra(getString(R.string.routine_index_intent), routineItem.id);
-        intent.putExtra(getString(R.string.routine_name_extra), routineItem.getName());
+    public void onRoutineClick(RoutineItem item) {
+        Intent intent = new Intent(this, StretchActivity.class);
+        intent.putExtra(getString(R.string.routine_index_intent), item.id);
+        intent.putExtra(getString(R.string.routine_name_extra), item.name);
+        intent.putExtra(getString(R.string.routine_is_custom_extra), item.custom);
         startActivity(intent);
     }
 
-    private void confirmDelete(final RoutineItem routineItem){
-        if(routineItem.id > 9900){
-            Toast.makeText(this, "You cannot delete this routine", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(getString(R.string.delete_confirm));
-
-        builder.setPositiveButton(getString(R.string.delete), new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                deleteRoutine(routineItem);
-            }
-        }).setNegativeButton(R.string.cancel, new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                dialog.cancel();
-            }
-        });
-        AlertDialog alertDialog = builder.create();
-        alertDialog.show();
+    @Override
+    public void onRoutineLongClick(RoutineItem item, View anchor) {
+        CharSequence[] options = new CharSequence[]{
+                getString(R.string.edit),
+                getString(R.string.delete)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(item.name)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        Intent intent = new Intent(this, EditRoutineActivity.class);
+                        intent.putExtra(getString(R.string.routine_index_intent), item.id);
+                        intent.putExtra(getString(R.string.routine_name_extra), item.name);
+                        startActivity(intent);
+                    } else {
+                        confirmDelete(item);
+                    }
+                })
+                .show();
     }
 
-    private void deleteRoutine(RoutineItem routineItem){
-        StretchesDBHelper dbHelper = new StretchesDBHelper(this);
-        int routineId = routineItem.id;
-
-        SQLiteDatabase db = dbHelper.getWritableDatabase();
-
-        db.delete(DBTableConstants.ROUTINE_STRETCH_TABLE, DBTableConstants.ROUTINE_ID + " = " + routineId, null);
-        db.delete(DBTableConstants.ROUTINE_TABLE_NAME, DBTableConstants.ROUTINE_ID + " = " + routineId, null);
-
-        db.close();
-
-        routineItems.remove(routineItem);
-        routineListAdapter.notifyDataSetChanged();
+    private void confirmDelete(RoutineItem item) {
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.delete_confirm)
+                .setPositiveButton(R.string.delete, (DialogInterface d, int w) -> {
+                    customRoutineStore.deleteRoutine(item.id);
+                    Toast.makeText(this, R.string.delete, Toast.LENGTH_SHORT).show();
+                    reloadList();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 }
