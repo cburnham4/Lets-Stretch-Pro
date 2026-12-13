@@ -29,8 +29,8 @@ android {
         applicationId "letshangllc.stretchingroutinespro"
         minSdk 24
         targetSdk 36
-        versionCode 101
-        versionName "3.1.0"
+        versionCode 102
+        versionName "3.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders = [enableDebugAliases: "false"]
     }
