@@ -1,9 +1,14 @@
 package letshangllc.stretchingroutinespro.review;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -17,6 +22,10 @@ import letshangllc.stretchingroutinespro.R;
 /**
  * In-app review preask matching iOS AppStoreReviewPrompt / Chase's other apps.
  * At most once per versionName.
+ *
+ * <p>Google Play installs use Play In-App Review. Amazon Appstore / Fire devices
+ * (or when Play review is unavailable) open the Amazon listing instead.
+ * No interstitial ads.
  */
 public final class PlayReviewPrompt {
     private static final String PREFS = "AppStoreReviewPrompt";
@@ -27,6 +36,9 @@ public final class PlayReviewPrompt {
     private static final int MIN_OPENS = 3;
     private static final int MIN_ACTIONS = 2;
     private static final long REQUEST_DELAY_MS = 400L;
+
+    static final String AMAZON_INSTALLER = "com.amazon.venezia";
+    static final String PLAY_STORE_PACKAGE = "com.android.vending";
 
     private PlayReviewPrompt() {
     }
@@ -79,20 +91,108 @@ public final class PlayReviewPrompt {
                 .setMessage(R.string.review_message)
                 .setNegativeButton(R.string.review_no, (d, w) -> after.run())
                 .setPositiveButton(R.string.review_yes, (d, w) -> {
-                    requestPlayReview(activity);
+                    requestReview(activity);
                     after.run();
                 })
                 .setOnCancelListener(d -> after.run())
                 .show();
     }
 
-    private static void requestPlayReview(Activity activity) {
-        ReviewManager manager = ReviewManagerFactory.create(activity);
-        manager.requestReviewFlow().addOnCompleteListener(task -> {
-            if (task.isSuccessful() && !activity.isFinishing()) {
-                manager.launchReviewFlow(activity, task.getResult());
+    /**
+     * Prefer Play In-App Review on Google Play installs; fall back to Amazon listing
+     * when installed from Amazon Appstore, Play Store is missing, or Play review fails.
+     */
+    private static void requestReview(Activity activity) {
+        if (shouldUseAmazonListing(activity)) {
+            openAmazonListing(activity);
+            return;
+        }
+        requestPlayReviewWithAmazonFallback(activity);
+    }
+
+    static boolean shouldUseAmazonListing(Context context) {
+        return isAmazonInstall(context) || !isPlayStoreInstalled(context);
+    }
+
+    static boolean isAmazonInstall(Context context) {
+        String installer = installerPackageName(context);
+        return AMAZON_INSTALLER.equals(installer);
+    }
+
+    static boolean isPlayStoreInstalled(Context context) {
+        return isPackageInstalled(context, PLAY_STORE_PACKAGE);
+    }
+
+    static String installerPackageName(Context context) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            String packageName = context.getPackageName();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                String installer = pm.getInstallSourceInfo(packageName).getInstallingPackageName();
+                return installer == null ? "" : installer;
             }
-        });
+            String installer = pm.getInstallerPackageName(packageName);
+            return installer == null ? "" : installer;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    static boolean isPackageInstalled(Context context, String packageName) {
+        try {
+            context.getPackageManager().getPackageInfo(packageName, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    static String amazonDeepLink(String packageName) {
+        return "amzn://apps/android?p=" + packageName;
+    }
+
+    static String amazonHttpsLink(String packageName) {
+        return "https://www.amazon.com/gp/mas/dl/android?p=" + packageName;
+    }
+
+    private static void requestPlayReviewWithAmazonFallback(Activity activity) {
+        try {
+            ReviewManager manager = ReviewManagerFactory.create(activity);
+            manager.requestReviewFlow().addOnCompleteListener(task -> {
+                if (activity.isFinishing()) {
+                    return;
+                }
+                if (task.isSuccessful()) {
+                    manager.launchReviewFlow(activity, task.getResult());
+                    return;
+                }
+                // Play In-App Review failed (typical on Fire / Amazon when Play APIs are absent).
+                if (shouldUseAmazonListing(activity)) {
+                    openAmazonListing(activity);
+                }
+            });
+        } catch (Exception e) {
+            if (shouldUseAmazonListing(activity)) {
+                openAmazonListing(activity);
+            }
+        }
+    }
+
+    static void openAmazonListing(Context context) {
+        String packageName = context.getPackageName();
+        Intent deepLink = new Intent(Intent.ACTION_VIEW, Uri.parse(amazonDeepLink(packageName)));
+        deepLink.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(deepLink);
+        } catch (ActivityNotFoundException e) {
+            Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse(amazonHttpsLink(packageName)));
+            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(web);
+            } catch (ActivityNotFoundException ignored) {
+                // No browser / store handler available.
+            }
+        }
     }
 
     private static SharedPreferences prefs(Context context) {
