@@ -12,6 +12,7 @@ public class Stretch {
     private int duration;
     private Bitmap bitmap;
     private int id;
+    private String imageUrl;
 
     public Stretch(String name, String instructions, int duration, Bitmap bitmap, int id) {
         this.name = name;
@@ -87,5 +88,13 @@ public class Stretch {
 
     public void setDuration(int duration) {
         this.duration = duration;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 }
